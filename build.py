@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Diamond Visionz site generator. One command: python3 build.py  (then audit.py)
 All output flat in site/ (assets in site/img + site/fonts only). Relative hrefs, no leading slash."""
-import json, os, html
+import json, os, html, re
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -51,11 +51,16 @@ PHOTOS = {
  '9400': ('portraits', 'Wide shot of a man standing among colorful graffiti walls'),
 }
 
+SLUG = {'7546': 'charlotte-football-photographer-sunset-game', '8860': 'charlotte-hbcu-football-sideline-photo', '0585': 'football-team-media-day-photo-charlotte', '2010': 'high-school-football-media-day-portrait', '5029': 'friday-night-football-photo-charlotte', '1695': 'football-team-celebration-photo-charlotte', '7946': 'college-football-warmup-action-photo', '4714': 'high-school-football-team-walkout-photo', '8049': 'football-team-tunnel-pregame-photo', '1896': 'football-media-day-group-photo-charlotte', '7373': 'charlotte-event-photographer-dinner-toast', '1439': 'graduation-photo-with-mascot-charlotte', '7314': 'celebration-photo-floral-arch-charlotte', '2898': 'holiday-party-family-photo-charlotte', '2584': 'holiday-party-food-photo-charlotte', '7311': 'party-photographer-floral-arch-charlotte', '2632': 'holiday-party-couple-photo-charlotte', '7375': 'event-photography-banquet-toast', '7457': 'spring-celebration-group-photo-charlotte', '2878': 'party-candid-photo-charlotte', '0753': 'charlotte-family-portrait-fall', '9350': 'charlotte-lifestyle-portrait-mural', '1048': 'family-portrait-western-theme-charlotte', '0748': 'multigenerational-family-portrait-charlotte', '9403': 'charlotte-graffiti-park-portrait', '9343': 'charlotte-mural-portrait-photoshoot', '9400': 'charlotte-graffiti-wall-photoshoot'}
+
+def imgf(pid, w, ext):
+    return f'img/{SLUG[pid]}-{w}.{ext}'
+
 _dims = {}
 def dims(pid, w):
     k = (pid, w)
     if k not in _dims:
-        with Image.open(os.path.join(SITE, 'img', f'dv-{pid}-{w}.jpg')) as im:
+        with Image.open(os.path.join(SITE, imgf(pid, w, 'jpg'))) as im:
             _dims[k] = im.size
     return _dims[k]
 
@@ -63,12 +68,17 @@ def pic(pid, sizes, cls='', eager=False, alt=None):
     alt = alt if alt is not None else PHOTOS[pid][1]
     ws = (720, 1280, 1920)
     def ss(ext):
-        return ', '.join(f'img/dv-{pid}-{w}.{ext} {dims(pid, w)[0]}w' for w in ws)
+        return ', '.join(f'{imgf(pid, w, ext)} {dims(pid, w)[0]}w' for w in ws)
     W, H = dims(pid, 1280)
     load = 'fetchpriority="high"' if eager else 'loading="lazy" decoding="async"'
     c = f' class="{cls}"' if cls else ''
-    return (f'<picture><source type="image/webp" srcset="{ss("webp")}" sizes="{sizes}">'
-            f'<img{c} src="img/dv-{pid}-1280.jpg" srcset="{ss("jpg")}" sizes="{sizes}" '
+    mob = ''
+    if eager and os.path.exists(os.path.join(SITE, f'img/{SLUG[pid]}-m600.webp')):
+        for ext in ('webp', 'jpg'):
+            mob += (f'<source media="(max-width: 700px)" type="image/{"jpeg" if ext == "jpg" else ext}" '
+                    f'srcset="img/{SLUG[pid]}-m600.{ext} 600w, img/{SLUG[pid]}-m800.{ext} 800w" sizes="100vw">')
+    return (f'<picture>{mob}<source type="image/webp" srcset="{ss("webp")}" sizes="{sizes}">'
+            f'<img{c} src="{imgf(pid, 1280, 'jpg')}" srcset="{ss("jpg")}" sizes="{sizes}" '
             f'width="{W}" height="{H}" alt="{html.escape(alt, quote=True)}" {load}></picture>')
 
 # ---------------- SHARED CHROME ----------------
@@ -96,11 +106,16 @@ def nav(current, cta='#book'):
   <a class="mm-phone" href="tel:{PHONE_E164}">Call or text {PHONE}</a>
 </div>'''
 
-def head(title, desc, path, noindex=False, canonical=True, og_img='og-image.jpg', og_alt='Diamond Visionz sports and event photography, Charlotte NC', extra_ld=None):
+def head(title, desc, path, noindex=False, canonical=True, og_img='og-image.jpg', og_alt='Diamond Visionz sports and event photography, Charlotte NC', extra_ld=None, hero=None):
     assert len(title) <= 70, title
     url = DOMAIN + '/' + ('' if path == 'index.html' else path.replace('.html', ''))
     robots = '<meta name="robots" content="noindex">' if noindex else ''
     base = f'<base href="{DOMAIN}/">\n' if path == '404.html' else ''
+    hero_pre = ''
+    if hero:
+        ss = ', '.join(f'{imgf(hero, w, "webp")} {dims(hero, w)[0]}w' for w in (720, 1280, 1920))
+        hero_pre = (f'<link rel="preload" as="image" type="image/webp" media="(max-width: 700px)" imagesrcset="img/{SLUG[hero]}-m600.webp 600w, img/{SLUG[hero]}-m800.webp 800w" imagesizes="100vw" fetchpriority="high">\n'
+                    f'<link rel="preload" as="image" type="image/webp" media="(min-width: 701px)" imagesrcset="{ss}" imagesizes="100vw" fetchpriority="high">')
     canon = f'<link rel="canonical" href="{url}">' if canonical and not noindex else ''
     ld = ''
     for node in (extra_ld or []):
@@ -118,6 +133,7 @@ def head(title, desc, path, noindex=False, canonical=True, og_img='og-image.jpg'
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/inter-400-700.woff2" as="font" type="font/woff2" crossorigin>
+{hero_pre}
 <link rel="stylesheet" href="site.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{BRAND}">
@@ -140,7 +156,7 @@ BUSINESS_FULL = {
   'description': 'Charlotte, NC photography and videography studio specializing in sports media, game day coverage, events and portraits.',
   'address': {'@type': 'PostalAddress', 'addressLocality': 'Charlotte', 'addressRegion': 'NC', 'addressCountry': 'US'},
   'areaServed': {'@type': 'City', 'name': 'Charlotte, NC'},
-  'foundingDate': str(SINCE), 'sameAs': [IG_URL],
+  'foundingDate': str(SINCE), 'sameAs': [IG_URL], 'priceRange': '$$',
   'knowsAbout': ['Sports photography', 'Sports videography', 'Media day photography', 'Highlight videos', 'Event photography', 'Portrait photography'],
 }
 BUSINESS_STUB = {'@type': 'ProfessionalService', '@id': BUSINESS_ID, 'name': BRAND, 'url': DOMAIN + '/',
@@ -161,7 +177,7 @@ def footer(with_map=True):
   <div class="wrap foot-in">
     <div class="foot-brand"><a class="brand" href="index.html">{LOGO}<span>DIAMOND <b>VISIONZ</b></span></a>
       <p class="muted">Sports, event and portrait photo + video. Charlotte, NC. Shooting since {SINCE}.</p></div>
-    <div><p class="foot-h">Services</p><a href="sports.html">Sports media</a><a href="events.html">Events</a><a href="portraits.html">Portraits &amp; creative</a></div>
+    <div><p class="foot-h">Services</p><a href="sports.html">Sports media</a><a href="events.html">Events</a><a href="portraits.html">Portraits &amp; creative</a><a href="media-day.html">Team media days</a><a href="highlight-videos.html">Highlight videos</a><a href="headshots.html">Headshots</a></div>
     <div><p class="foot-h">Contact</p><a href="tel:{PHONE_E164}">{PHONE}</a><a href="mailto:{EMAIL}">{EMAIL}</a><a href="{IG_URL}" rel="noopener" target="_blank">{IG_HANDLE} on Instagram</a></div>
     <div><p class="foot-h">Book</p><a href="index.html#book">Request a date</a><a href="privacy.html">Privacy</a></div>
   </div>
@@ -265,15 +281,29 @@ PACKAGES = {
  ],
 }
 
+PKG = {n: (d, i) for cat in PACKAGES.values() for n, d, i in cat}
+
+def offer_ld(name):
+    ln, p, note = PRICE[name]
+    o = {'@type': 'Offer', 'name': name, 'description': ln, 'priceCurrency': 'USD', 'areaServed': {'@type': 'City', 'name': 'Charlotte, NC'}}
+    if p == 'Free':
+        o['price'] = '0'
+    elif '/athlete' in p:
+        o['priceSpecification'] = {'@type': 'UnitPriceSpecification', 'price': p.split('/')[0].lstrip('$'), 'priceCurrency': 'USD', 'unitText': 'athlete'}
+    else:
+        o['price'] = p.lstrip('$')
+    return o
+
 def price_tag(name):
     if name in PRICE:
         ln, p, note = PRICE[name]
         return f'<p class="price"><b>{p}</b><span>{ln}</span></p>'
     return '<p class="price"><b>Custom quote</b><span>priced per project</span></p>'
 
-def packages_html(cat):
+def packages_html(cat, names=None):
     cards = ''
-    for name, desc, items in PACKAGES[cat]:
+    rows = [(n, PKG[n][0], PKG[n][1]) for n in names] if names else PACKAGES[cat]
+    for name, desc, items in rows:
         li = ''.join(f'<li>{i}</li>' for i in items)
         pick = name if name in PRICE else name + ' (custom quote)'
         cards += f'<article class="pkg reveal"><h3 class="h3">{name}</h3>{price_tag(name)}<p>{desc}</p><ul>{li}</ul><a class="btn btn-ghost" href="#book" data-pick="{html.escape(pick, quote=True)}">Book This</a></article>'
@@ -314,7 +344,7 @@ def gallery(ids, filters=True):
         cat = PHOTOS[pid][0]
         W, H = dims(pid, 1280)
         tall = ' tall' if H > W else ''
-        tiles += (f'<button class="tile{tall} reveal" type="button" data-cat="{cat}" data-full="img/dv-{pid}-1920.jpg" '
+        tiles += (f'<button class="tile{tall} reveal" type="button" data-cat="{cat}" data-full="{imgf(pid, 1920, 'jpg')}" '
                   f'data-alt="{html.escape(PHOTOS[pid][1], quote=True)}" aria-label="View larger: {html.escape(PHOTOS[pid][1], quote=True)}">'
                   + pic(pid, '(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 380px') + '</button>')
     f = ''
@@ -359,7 +389,9 @@ def build_index():
     if len(title) > 70:
         title = 'Sports & Event Photo + Video in Charlotte, NC | Diamond Visionz'
     desc = 'Charlotte sports photography and videography: game day, media day, highlight reels, plus events and portraits. Request your date online.'
-    b = head(title, desc, 'index.html', extra_ld=[BUSINESS_FULL, faq_ld(FAQ_HOME)])
+    biz = dict(BUSINESS_FULL)
+    biz['hasOfferCatalog'] = {'@type': 'OfferCatalog', 'name': 'Diamond Visionz rates', 'itemListElement': [offer_ld(n) for g, n, ln, p, note in PRICES]}
+    b = head(title, desc, 'index.html', extra_ld=[biz, faq_ld(FAQ_HOME)], hero='7546')
     b += nav('index.html')
     b += f'''
 <main id="main">
@@ -369,7 +401,7 @@ def build_index():
   <div class="wrap hero-in">
     <p class="kicker">Photo + Video &middot; Charlotte, NC &middot; Since {SINCE}</p>
     <h1 class="h1">Sports &amp; event photo + video in Charlotte, NC</h1>
-    <p class="hero-sub">Game day. Media day. The moments your family and your team will want forever, shot like they matter.</p>
+    <p class="hero-sub">Charlotte photographer and videographer for team media days, game day photos, highlight videos, headshots and events. Media days $40 per athlete, headshots $125.</p>
     <div class="hero-ctas"><a class="btn" href="#book">Book a Shoot</a><a class="btn btn-ghost-l" href="#work">See the Work</a></div>
   </div>
 </section>
@@ -435,7 +467,8 @@ SERVICE_PAGES = {
  'sports': dict(file='sports.html', hero='8860', title='Sports Photographer & Videographer in Charlotte, NC | Diamond Visionz',
    desc='Charlotte sports photography and video: game day coverage, team media days, highlight reels and athlete portraits. Request your date.',
    h1='Sports photography &amp; video in Charlotte, NC', kicker='Our specialty',
-   sub='Game day, media day and highlight reels for teams, athletes and the parents in the stands.',
+   sub='Game day photos $200, team media days $40 per athlete and highlight videos from $199. Diamond Visionz has shot Charlotte football sidelines since 2019.',
+   related=[('media-day.html', 'Team media day photography'), ('highlight-videos.html', 'Football highlight videos')],
    intro='Football is where Diamond Visionz started, and it is still home. We shoot full games from the sideline, run media days with posed hype shots for the whole roster, and cut highlight reels that athletes can post or send to coaches.',
    cover=['Friday night and Saturday game day coverage', 'Team and individual media days', 'Senior night and signing day', 'Highlight and recruiting videos', 'Athlete portraits and hype graphics source shots', 'Youth, high school and college programs'],
    pre='Personal Gameday Photoshoot', gal=['8860', '0585', '2010', '5029', '1695', '7946', '4714', '8049', '1896', '7546'],
@@ -447,7 +480,7 @@ SERVICE_PAGES = {
  'events': dict(file='events.html', hero='7373', title='Event Photographer in Charlotte, NC | Diamond Visionz',
    desc='Charlotte event photography and video for birthdays, showers, holiday parties, graduations, galas and corporate events. Request your date.',
    h1='Event photography &amp; video in Charlotte, NC', kicker='Celebrate it right',
-   sub='The toasts, the decor, the outfits and everybody who showed up, captured so you can actually enjoy the party.',
+   sub='Event videography $450 for 4 hours, nightlife video $500, and event photography for parties, showers, graduations, galas and corporate nights in Charlotte.',
    intro='From candlelit dinners and bridal brunches to holiday parties and graduation days, we cover the whole room. You get the posed group shots everyone asks for and the candid moments nobody saw coming.',
    cover=['Birthdays and milestone parties', 'Bridal and baby showers', 'Holiday parties', 'Graduations and commencement', 'Galas and award nights', 'Corporate events and launches'],
    pre='Event Videography', gal=['7373', '1439', '7314', '2898', '2584', '7311', '2632', '7375', '7457', '2878'],
@@ -459,7 +492,8 @@ SERVICE_PAGES = {
  'portraits': dict(file='portraits.html', hero='0753', title='Portrait & Family Photographer in Charlotte, NC | Diamond Visionz',
    desc='Charlotte family portraits, lifestyle and branding shoots, plus creative and music video production. Request your session date.',
    h1='Portraits &amp; creative shoots in Charlotte, NC', kicker='Be seen',
-   sub='Family portraits, street-style lifestyle shoots, personal branding and music videos with a cinematic look.',
+   sub='Headshots $125, one-hour photoshoots $175 for families, lifestyle and branding, and music videos quoted per project, all around Charlotte.',
+   related=[('headshots.html', 'Professional headshots')],
    intro='Whether it is three generations on a park bench in October or a graffiti-wall shoot for your brand, we plan the location and the light so you can just show up and be yourself.',
    cover=['Family and multi-generation portraits', 'Lifestyle and street-style shoots', 'Personal branding for creators', 'Artist promo and music videos', 'Couples and milestone portraits', 'Seasonal mini sessions'],
    pre='Photoshoot', gal=['0753', '9350', '1048', '0748', '9403', '9343', '9400'],
@@ -468,16 +502,75 @@ SERVICE_PAGES = {
         ('Do you shoot music videos?', 'Yes. Pick Creative / music video in the form and share the song or concept.'),
         ('Can the whole extended family come?', 'Yes. Put your headcount in the form and we&rsquo;ll plan the groupings.')],
    svc='Portrait photography and creative video'),
+ 'media-day': dict(file='media-day.html', hero='0585', parent=('sports.html', 'Sports'), label='media day shoots',
+   title='Team Media Day Photographer in Charlotte, NC | Diamond Visionz',
+   desc='Team media day photography in Charlotte: player portraits, hype shots and team photos for $40 per athlete, coach headshots included.',
+   h1='Team media day photography in Charlotte, NC', kicker='Sports media',
+   sub='Player portraits, hype shots and team photos for $40 per athlete (15-athlete minimum, $600), with coach headshots included. Shot at your school, field or gym.',
+   intro='A media day gives every player a pro portrait for game day graphics, senior night and recruiting, and gives the program a season of social content from one session. We shoot the whole roster, position groups and captains, and coaches get headshots at no extra cost.',
+   cover=['Individual player portraits', 'Hype and pose shots for graphics', 'Team and position group photos', 'Captains and seniors photos', 'Coach headshots included', 'Youth, high school, travel and college teams'],
+   pk=['Team Pictures / Media Day', 'Team Gameday Highlight Mix', 'Personal Gameday Photoshoot'],
+   related=[('highlight-videos.html', 'Football highlight videos'), ('sports.html', 'All sports coverage')],
+   pre='Team Pictures / Media Day', gal=['0585', '2010', '1896', '1695', '8049', '4714'],
+   faq=[('How much is a media day?', '$40 per athlete with a 15-athlete minimum, which is $600. Coach headshots are included.'),
+        ('How big a roster can you shoot?', 'Any size. Put your roster count in the booking form and we&rsquo;ll plan the day around it.'),
+        ('Where does media day happen?', 'At your school, field or gym, or another spot you pick. Put the location in the booking form.'),
+        ('Can we add a team highlight video?', 'Yes. A Team Gameday Highlight Mix is $300 for 2 hours of filming at a game.')],
+   svc='Sports media day photography'),
+ 'highlight-videos': dict(file='highlight-videos.html', hero='5029', parent=('sports.html', 'Sports'), label='game day shoots',
+   title='Football Highlight Videos in Charlotte, NC | Diamond Visionz',
+   desc='Football highlight videos in Charlotte: player highlight mixes $225, team highlight mixes $300 and workout videos $199. Book your game.',
+   h1='Football highlight videos in Charlotte, NC', kicker='Sports video',
+   sub='Player highlight mixes $225, team highlight mixes $300 and workout videos $199. Filmed from the sideline at Charlotte-area games and cut to post or send to coaches.',
+   intro='A highlight mix puts your best plays in one video set to music, ready for Instagram, TikTok or a college coach&rsquo;s inbox. We film the game around your athlete, cut the highlights, and deliver a vertical version for social. Programs book team mixes for weekly hype content.',
+   cover=['Player highlight mixes', 'Team game highlight mixes', 'Workout and training videos', 'Recruiting videos for coaches', 'Vertical cuts for Instagram and TikTok', 'Football, basketball and more'],
+   pk=['Personal Gameday Highlight Mix', 'Team Gameday Highlight Mix', 'Workout Video'],
+   related=[('media-day.html', 'Team media day photography'), ('sports.html', 'All sports coverage')],
+   pre='Personal Gameday Highlight Mix', gal=['5029', '7546', '7946', '8860', '4714', '8049'],
+   faq=[('How much is a highlight video?', 'A Personal Gameday Highlight Mix is $225 for 2 hours of filming. A Team Gameday Highlight Mix is $300. A one-hour Workout Video is $199.'),
+        ('Can you film my athlete for recruiting?', 'Yes. Book a Personal Gameday Highlight Mix and put the jersey number in the form so we film around that player.'),
+        ('Do I get a version for Instagram?', 'Yes. Highlight mixes include a vertical cut for social.'),
+        ('Do you film workouts?', 'Yes. A one-hour Workout Video is filmed at your gym, field or track.')],
+   svc='Sports highlight video production'),
+ 'headshots': dict(file='headshots.html', hero='9350', parent=('portraits.html', 'Portraits'), label='portraits',
+   title='Headshot Photographer in Charlotte, NC | Diamond Visionz',
+   desc='Professional headshots in Charlotte for $125 (35 minutes) and one-hour portrait and branding photoshoots for $175. Request your date.',
+   h1='Professional headshots in Charlotte, NC', kicker='Portraits',
+   sub='Headshots for $125 (35 minutes) and one-hour portrait and branding photoshoots for $175, for LinkedIn, team pages, acting and your brand.',
+   intro='Clean, confident headshots with direction on posing, so you are not guessing in front of the camera. Need more looks, outfit changes or a location shoot for your brand? Book the one-hour photoshoot.',
+   cover=['LinkedIn and business headshots', 'Team and company headshots', 'Coach and staff headshots', 'Actor and model headshots', 'Personal branding photos', 'Realtor and entrepreneur portraits'],
+   pk=['Professional Headshots', 'Photoshoot'],
+   related=[('portraits.html', 'Portraits and creative shoots'), ('media-day.html', 'Team media days (coach headshots included)')],
+   pre='Professional Headshots', gal=['9350', '9343', '0748', '9403', '1048', '0753'],
+   faq=[('How much are headshots?', 'A 35-minute headshot session is $125. A one-hour photoshoot is $175.'),
+        ('Can you shoot our whole team?', 'Yes. Put the number of people in the booking form and we&rsquo;ll plan the session.'),
+        ('What should I wear?', 'Solid colors you feel good in. Bring a second outfit if you want options.'),
+        ('How long is a headshot session?', '35 minutes. For more outfits or locations, book the one-hour photoshoot.')],
+   svc='Headshot photography'),
 }
+
+MORE = {'sports': [('Game day, start to finish', 'Game day coverage starts before kickoff. We catch the walkout, warmups and the sideline energy, then follow the action through the last whistle and the post-game moments with family. Parents booking for one athlete get a gallery built around their player, not a generic team album.'), ('Built for recruiting and social', "Recruiters and followers scroll fast. Clean action shots, a strong portrait and a short highlight video give an athlete everything they need for a profile, a commitment post or a senior night graphic. Every package is delivered digitally so it can go straight to Instagram, X or a coach's inbox.")], 'events': [('Plan the night, then enjoy it', 'Send us the timeline and a short must-have list: the people, the toast, the cake, the reveal. We cover the planned moments first, then work the room for candids so nobody gets left out of the gallery.'), ('Recap videos people actually watch', 'Event Videography covers four hours and is cut into a recap that is short enough to share. Toasts and speeches are captured cleanly so the words land, and the dance floor gets its own energy.'), ('Nightlife and promo content', 'Clubs, lounges and party hosts book the Nightlife Video Shoot for promo content: the line outside, the DJ, the bottles and the crowd. We shoot for low light and edit for social so the next event sells itself.')], 'portraits': [('Locations around Charlotte', 'Charlotte has no shortage of backdrops. Murals and graffiti walls for streetwear and artist shoots, parks and fall trees for families, and Uptown streets for branding. Tell us the vibe in the booking form and we will suggest a spot that fits it.'), ('Family sessions without the stress', 'Big families take planning. We set up the full group first while everyone is fresh, then break into couples, siblings and grandparents. Kids get breaks, and the session keeps moving.')], 'media-day': [('How to plan your media day', 'Send the roster count, the date and the location in the booking form. Have players in full uniform with helmets, and line up the order by position so the day runs on time. Seniors and captains photos are easiest at the end, once everyone is warmed up in front of the camera.'), ('What the program gets', 'Every player gets portraits that work for game day graphics, senior banners and recruiting profiles. The program gets team and position group photos, coach headshots, and a stack of content to post all season long.')], 'highlight-videos': [('What makes a highlight video work', 'Lead with your best play, keep it tight, and make sure coaches can find you. We put your jersey number up front, cut out the dead time between snaps, and set it to music that fits the energy without drowning out the hits.'), ('Team mixes for weekly hype', "Programs book the Team Gameday Highlight Mix to post a hype video after every game. It keeps players, parents and boosters engaged, and it gives the school's socials something worth sharing every Friday or Saturday."), ('Workout videos', 'The off-season is where the work happens. A one-hour Workout Video captures speed, strength and drill work at your gym, field or track, cut for social so followers and coaches see the progress.')], 'headshots': [('Headshots for teams and coaches', 'Booking a whole staff? Put the headcount in the form and we will run everyone through quickly with the same lighting and background, so the team page looks consistent. Coaches booking a team media day get their headshots included.'), ('What to wear and bring', 'Solid colors photograph best. Skip busy patterns and bring a second top if you want options. For acting and modeling headshots, keep makeup natural and hair the way you usually wear it, so the photo looks like you on your best day.'), ('Where your headshot goes', 'Use it on LinkedIn, your company team page, your realtor or agent profile, a speaker bio, or your Instagram. One strong, current headshot does more for a first impression than a dozen old selfies.')]}
+
+def more_html(key):
+    return ''.join(f'<h3 class="h3 mt-s">{h}</h3><p>{p}</p>' for h, p in MORE.get(key, []))
 
 def build_service(key):
     c = SERVICE_PAGES[key]
     cover = ''.join(f'<li>{x}</li>' for x in c['cover'])
     service_ld = {'@context': 'https://schema.org', '@graph': [BUSINESS_STUB, {
         '@type': 'Service', 'name': c['svc'], 'serviceType': c['svc'], 'provider': {'@id': BUSINESS_ID},
-        'areaServed': {'@type': 'City', 'name': 'Charlotte, NC'}, 'url': DOMAIN + '/' + c['file'].replace('.html', '')}]}
+        'areaServed': {'@type': 'City', 'name': 'Charlotte, NC'}, 'url': DOMAIN + '/' + c['file'].replace('.html', ''),
+        'offers': [offer_ld(n) for n in (c.get('pk') or [x[0] for x in PACKAGES[key]]) if n in PRICE]}]}
+    crumbs = [('Home', DOMAIN + '/')]
+    if c.get('parent'):
+        crumbs.append((c['parent'][1], DOMAIN + '/' + c['parent'][0].replace('.html', '')))
+    crumbs.append((html.unescape(re.sub('<[^>]+>', '', c['h1'])), DOMAIN + '/' + c['file'].replace('.html', '')))
+    service_ld['@graph'].append({'@type': 'BreadcrumbList', 'itemListElement': [{'@type': 'ListItem', 'position': i + 1, 'name': n, 'item': u} for i, (n, u) in enumerate(crumbs)]})
+    rel = ''
+    if c.get('related'):
+        rel = '<p class="related">Go deeper: ' + ' &middot; '.join(f'<a href="{h}">{t}</a>' for h, t in c['related']) + '</p>'
     b = head(c['title'], c['desc'], c['file'], extra_ld=[service_ld, faq_ld(c['faq'])],
-             og_img=f'img/dv-{c["hero"]}-1280.jpg', og_alt=PHOTOS[c['hero']][1])
+             og_img=imgf(c['hero'], 1280, 'jpg'), og_alt=PHOTOS[c['hero']][1], hero=c['hero'])
     b += nav(c['file'], '#book-top')
     b += f'''
 <main id="main">
@@ -499,7 +592,9 @@ def build_service(key):
     <p class="lead">{c['intro']}</p>
     <ul class="ticks">{cover}</ul>
     <h2 class="h2 mt">Packages</h2>
-    {packages_html(key)}
+    {packages_html(key, c.get('pk'))}
+    {more_html(key)}
+    {rel}
   </article>
   <aside class="rail">
     <div class="rail-form" id="book-top">{form('rail-form', 'Check your date', c['pre'], compact=True)}</div>
@@ -507,7 +602,7 @@ def build_service(key):
 </div></section>
 
 <section class="sec alt" id="work"><div class="wrap">
-  <p class="eyebrow">Recent {key}</p><h2 class="h2">From the camera roll.</h2>
+  <p class="eyebrow">Recent {c.get('label', key)}</p><h2 class="h2">From the camera roll.</h2>
   {gallery(c['gal'], filters=False)}
 </div></section>
 
@@ -561,11 +656,19 @@ def build_simple():
     write('privacy.html', b)
 
 def build_meta():
-    pages = ['index.html', 'sports.html', 'events.html', 'portraits.html', 'privacy.html']
-    sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    import datetime
+    today = datetime.date.today().isoformat()
+    pages = ['index.html'] + [c['file'] for c in SERVICE_PAGES.values()] + ['privacy.html']
+    sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
     for p in pages:
         u = DOMAIN + '/' + ('' if p == 'index.html' else p.replace('.html', ''))
-        sm += f'  <url><loc>{u}</loc></url>\n'
+        src = open(os.path.join(SITE, p), encoding='utf-8').read()
+        imgs = []
+        for m in re.findall(r'<img[^>]+src="(img/[^"]+-1280\.jpg)"', src):
+            if m not in imgs:
+                imgs.append(m)
+        im = ''.join(f'<image:image><image:loc>{DOMAIN}/{m}</image:loc></image:image>' for m in imgs)
+        sm += f'  <url><loc>{u}</loc><lastmod>{today}</lastmod>{im}</url>\n'
     sm += '</urlset>\n'
     write('sitemap.xml', sm)
     write('robots.txt', f'User-agent: *\nAllow: /\n\nSitemap: {DOMAIN}/sitemap.xml\n')
@@ -586,13 +689,14 @@ def build_meta():
 - [Sports]({DOMAIN}/sports): game day photos, media day, highlight mixes, workout video
 - [Events]({DOMAIN}/events): event videography, nightlife video, event photography
 - [Portraits & creative]({DOMAIN}/portraits): headshots, photoshoots, music video
+- [Team media days]({DOMAIN}/media-day): $40 per athlete, 15-athlete minimum, coach headshots included
+- [Highlight videos]({DOMAIN}/highlight-videos): player $225, team $300, workout $199
+- [Headshots]({DOMAIN}/headshots): $125 for 35 minutes
 ''')
 
     cname = os.path.join(SITE, 'CNAME')
     if CUSTOM_DOMAIN:
         write('CNAME', CUSTOM_DOMAIN + '\n')
-    elif os.path.exists(cname):
-        os.remove(cname)
     write('.nojekyll', '')
 
 def build_icons():

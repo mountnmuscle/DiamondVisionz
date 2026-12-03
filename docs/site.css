@@ -170,6 +170,8 @@ a:hover{text-decoration-thickness:2px}
 .rate li b{font-family:var(--head);font-size:28px;font-weight:800;color:var(--ink);white-space:nowrap}
 
 /* sub pages */
+.mt-s{margin-top:36px}
+.related{margin:8px 0 0;padding:16px 18px;border-left:3px solid var(--ice-ink);background:var(--paper2);border-radius:0 10px 10px 0;font-weight:600}
 .sub-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:48px;align-items:start}
 .sub-grid .pkgs{grid-template-columns:repeat(2,1fr);gap:16px}
 .sub-grid .pkg{padding:22px}
