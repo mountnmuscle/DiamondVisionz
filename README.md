@@ -4,7 +4,7 @@ Rebuild: `python3 build.py && python3 audit.py && python3 seo_check.py` (both ch
 
 ## Owner inputs still open
 1. **Phone**: set to 704-891-0308 (Nubi's cell). Change `PHONE` / `PHONE_E164` in build.py if different.
-2. **Domain**: diamondvisionz.com bought Dec 2 2026 (Squarespace, Nubi's account). ORDER MATTERS or the site goes down:
+2. **Domain**: DONE Dec 2 2026 — diamondvisionz.com is live (Squarespace DNS in Nubi's account, CNAME in docs/). For the record, the order that kept it from going down:
    1. Squarespace DNS: delete the Squarespace Defaults, add A @ 185.199.108.153 / .109 / .110 / .111 and CNAME www -> mountnmuscle.github.io.
    2. Wait until `diamondvisionz.com` resolves to 185.199.x.x.
    3. GitHub repo Settings -> Pages -> Custom domain: diamondvisionz.com, Save, then tick Enforce HTTPS once it's offered.

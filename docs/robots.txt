@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mountnmuscle.github.io/DiamondVisionz/sitemap.xml
+Sitemap: https://diamondvisionz.com/sitemap.xml

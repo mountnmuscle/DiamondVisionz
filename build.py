@@ -9,8 +9,8 @@ SITE = os.path.join(ROOT, 'docs')   # GitHub Pages serves /docs
 
 # ---------------- CONFIG (owner inputs live here) ----------------
 BRAND = 'Diamond Visionz'
-DOMAIN = 'https://mountnmuscle.github.io/DiamondVisionz'   # GitHub Pages URL; switch to the custom domain once bought
-CUSTOM_DOMAIN = ''                                   # e.g. 'www.diamondvisionz.com' -> writes docs/CNAME
+DOMAIN = 'https://diamondvisionz.com'   # live custom domain (Dec 2 2026)
+CUSTOM_DOMAIN = 'diamondvisionz.com'   # writes docs/CNAME for GitHub Pages
 EMAIL = 'diamondvisionz1215@gmail.com'
 PHONE = '704-891-0308'                             # ASSUMED (Nubi's cell)
 PHONE_E164 = '+17048910308'
